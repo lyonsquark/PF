@@ -157,6 +157,11 @@ impl Dialogs {
         self.active = None;
     }
 
+    /// The open dialog, to hand it an answer that arrived later (a chosen file).
+    pub fn active_mut(&mut self) -> Option<&mut Dialog> {
+        self.active.as_mut()
+    }
+
     /// Whether a dialog is open.
     pub fn is_open(&self) -> bool {
         self.active.is_some()

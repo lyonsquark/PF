@@ -1,15 +1,19 @@
 //! Settings screen: UI font, automatic backups (R-MD-7), Markdown export and import (R-MD-5),
 //! Monarch CSV entry, and the Danger Zone (orphaned transactions R-TXN-15, Delete All Data).
-//! Layout follows Swift `SettingsView`; file choosers go through `cx.files`.
+//! Layout follows Swift `SettingsView`; file choosers go through `cx.ask_file`.
 
 mod data;
+
+pub(crate) use data::{import_file_chosen, monarch_csv_chosen, save_export};
 
 use std::path::PathBuf;
 
 use egui::{Button, RichText, Ui};
 use pf_engine::commands::{backup, settings};
 
-use crate::app::{self, UiCtx};
+use crate::app::UiCtx;
+use crate::file_jobs::FilePurpose;
+use crate::files::FileAsk;
 use crate::fonts;
 use crate::widgets::colors;
 
@@ -90,7 +94,7 @@ fn font_row(cx: &mut UiCtx, ui: &mut Ui) {
     }
 }
 
-/// The folder that Cmd-S writes into. An empty setting means "not set" (see `app::backup_now`).
+/// The folder that Cmd-S writes into. An empty setting means "not set" (see `backup_flow::backup_now`).
 fn backup_folder_is_set(cx: &UiCtx) -> bool {
     backup::backup_folder(cx.engine).is_some_and(|p| !p.as_os_str().is_empty())
 }
@@ -112,7 +116,7 @@ fn backup_section(cx: &mut UiCtx, ui: &mut Ui) {
     if set {
         let now = RichText::new("Backup Now (Cmd-S)").color(colors::BLUE);
         if ui.add(Button::new(now)).clicked() {
-            app::backup_now(cx);
+            crate::backup_flow::backup_now(cx);
         }
     }
     // R-MD-8: on by default. With no folder set, exiting asks for one, as Cmd-S does.
@@ -126,12 +130,17 @@ fn backup_section(cx: &mut UiCtx, ui: &mut Ui) {
     }
 }
 
-/// Asks for a folder and stores it as `backupFolder`. A cancelled pick changes nothing.
+/// Asks for a folder to store as `backupFolder`. A cancelled pick changes nothing.
 fn choose_backup_folder(cx: &mut UiCtx) {
-    let Some(folder) = cx.files.pick_folder("Set Backup Folder") else {
-        return;
-    };
-    if let Err(e) = backup::set_backup_folder(cx.engine, &folder) {
+    cx.ask_file(
+        FilePurpose::BackupFolder,
+        FileAsk::folder("Set Backup Folder"),
+    );
+}
+
+/// Stores the chosen folder as `backupFolder`.
+pub(crate) fn backup_folder_chosen(cx: &mut UiCtx, folder: &std::path::Path) {
+    if let Err(e) = backup::set_backup_folder(cx.engine, folder) {
         cx.dialogs.alert("Backup Error", e.to_string());
     }
 }

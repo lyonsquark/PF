@@ -14,6 +14,8 @@ use pf_model::{CategoryId, TransactionId, TransactionStatus};
 use super::menu::MenuAction;
 use crate::app::UiCtx;
 use crate::dialogs::{ConfirmAction, Dialog};
+use crate::file_jobs::FilePurpose;
+use crate::files::FileAsk;
 use crate::widgets::contexts::ContextEntry;
 
 /// Title of the attach file dialog (T15c).
@@ -117,15 +119,18 @@ pub fn commit_status(cx: &mut UiCtx, id: TransactionId, status: TransactionStatu
     }
 }
 
-/// Asks for a file and attaches it to the row (R-TXN-14). Cancelling the dialog changes nothing.
+/// Asks for a file to attach to the row (R-TXN-14). Cancelling the dialog changes nothing.
 pub fn attach(cx: &mut UiCtx, id: TransactionId) {
-    if let Some(path) = cx.files.pick_file(ATTACH_TITLE, &[]) {
-        commit(
-            cx,
-            id,
-            TxField::Attachment(Some(path.display().to_string())),
-        );
-    }
+    cx.ask_file(FilePurpose::Attach(id), FileAsk::file(ATTACH_TITLE, &[]));
+}
+
+/// Attaches the chosen file to the row (R-TXN-14).
+pub fn attach_chosen(cx: &mut UiCtx, id: TransactionId, path: &Path) {
+    commit(
+        cx,
+        id,
+        TxField::Attachment(Some(path.display().to_string())),
+    );
 }
 
 /// Opens an attachment (R-TXN-14). A type that may not be opened gets an alert instead, and the

@@ -66,6 +66,14 @@ Things the tests cannot judge: how things look and feel. Tick them off as you go
 - [ ] Deliberately change one PF amount (a tip) first: it is listed under "Amount differs" with a sensible explanation.
 - [ ] Click Review on the banner and Finish: transactions become Reconciled; one undo reverses it.
 
+## File dialogs (non-blocking sheets)
+- [ ] Settings: Export to Markdown, Import from Markdown, Set Backup Folder each drop a sheet from the window title bar; Cancel does nothing.
+- [ ] Account screen: Attach a file, Import CSV…, and Reconcile… → Choose File… each work from a sheet.
+- [ ] With no backup folder set, ⌘S asks for one, then writes the backup.
+- [ ] While a sheet is open, drag a file from Finder over the window and resize the sheet: no crash.
+- [ ] Close the window (red button) with changes: the "Backup Saved" message appears as a sheet, and the window closes after OK.
+- [ ] Close the window with no backup folder set: the folder sheet appears; Cancel still closes the window.
+
 ## Known gaps to decide on
 - Vertical scrolling may also rubber-band at the top and bottom (egui's own scroll). Tell me if it bothers you.
 - Glyphs were replaced with plain text (+, •, ×, -, Open/Attach, "Active", "Edit", "Apply"). Emoji now draw. Say if you want the symbols back where the font has them.

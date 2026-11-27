@@ -175,6 +175,37 @@ fn ui_set_backup_now_writes_file_and_toasts() {
 }
 
 #[test]
+/// While a folder prompt shows, another Cmd-S does not open a second one. The answer, when it comes,
+/// is stored and the backup written.
+fn ui_backup_prompt_is_not_stacked() {
+    let dir = tempfile::TempDir::new().expect("temp folder");
+    let fake = FakeDialogs::default();
+    fake.push_answer(Some(dir.path().to_path_buf()));
+    fake.hold();
+    let mut app = PfApp::new_for_test_with_files(empty_engine(), fake.clone());
+    {
+        let mut h = harness(&mut app);
+        h.run();
+        h.key_press_modifiers(Modifiers::COMMAND, Key::S);
+        h.run();
+        h.key_press_modifiers(Modifiers::COMMAND, Key::S);
+        h.run();
+        assert_eq!(
+            fake.calls(),
+            ["pick_folder:Set Backup Folder"],
+            "asked once"
+        );
+        assert!(backup_files(dir.path()).is_empty(), "nothing yet");
+        fake.release();
+        h.run();
+    }
+    assert_eq!(backup_files(dir.path()).len(), 1, "written once answered");
+    let shared = app.engine();
+    let e = shared.lock().expect("engine lock");
+    assert_eq!(backup::backup_folder(&e).as_deref(), Some(dir.path()));
+}
+
+#[test]
 /// R-MD-7: with no folder set, Cmd-S asks for one; a cancelled pick writes nothing.
 fn ui_set_backup_prompts_for_folder_when_unset() {
     let fake = FakeDialogs::default();

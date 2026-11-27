@@ -65,6 +65,27 @@ pub(super) enum Action {
     Done,
 }
 
+/// Reads the chosen statement file into the open Reconcile dialog. JSON goes straight to the Review
+/// step; a CSV waits for its balances.
+pub fn statement_chosen(cx: &mut UiCtx, path: std::path::PathBuf) {
+    let Some(super::Dialog::Reconcile(form)) = cx.dialogs.active_mut() else {
+        return;
+    };
+    let mut action = Action::None;
+    load::read_chosen(&mut form.load, &mut action, &path);
+    if let Action::Loaded(statement) = action {
+        start_review(cx.engine.db(), form, *statement);
+    }
+}
+
+/// Moves to the Review step for `statement`, or shows why it cannot be reviewed.
+fn start_review(db: &Db, form: &mut ReconcileForm, statement: Statement) {
+    match Review::new(db, form.account, statement, None) {
+        Ok(review) => form.review = Some(review),
+        Err(e) => form.load.error = Some(e),
+    }
+}
+
 /// Draws the dialog for the current step.
 pub fn show(cx: &mut UiCtx, ui: &mut Ui, form: &mut ReconcileForm) -> Outcome {
     let mut action = Action::None;
@@ -84,10 +105,7 @@ pub fn show(cx: &mut UiCtx, ui: &mut Ui, form: &mut ReconcileForm) -> Outcome {
     match action {
         Action::None => {}
         Action::Cancel | Action::Done => return Outcome::Close,
-        Action::Loaded(statement) => match Review::new(cx.engine.db(), account, *statement, None) {
-            Ok(review) => form.review = Some(review),
-            Err(e) => form.load.error = Some(e),
-        },
+        Action::Loaded(statement) => start_review(cx.engine.db(), form, *statement),
     }
     if response.should_close() {
         Outcome::Close

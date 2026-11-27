@@ -2,8 +2,10 @@
 //! Writes go through `pf_engine::commands`; this crate never touches SQLite or `Db` fields mutably.
 
 pub mod app;
+pub mod backup_flow;
 pub mod caches;
 pub mod dialogs;
+pub mod file_jobs;
 pub mod files;
 pub mod fonts;
 #[cfg(target_os = "macos")]

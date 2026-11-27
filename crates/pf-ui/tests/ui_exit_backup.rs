@@ -35,6 +35,10 @@ fn app_with(folder: Option<&Path>, files: &FakeDialogs) -> PfApp {
 }
 
 /// Sends a window close request and returns whether the app kept the window open.
+///
+/// The app may cancel the close to show a dialog (a folder prompt, the "Backup Saved" message) and
+/// close the window itself once it is answered. The fake dialogs answer at once, so both commands
+/// come out in this frame: the window stays open only when the close was cancelled and not resent.
 fn close_window(h: &mut Harness<'_>) -> bool {
     h.input_mut()
         .viewports
@@ -46,7 +50,10 @@ fn close_window(h: &mut Harness<'_>) -> bool {
     h.output()
         .viewport_output
         .get(&ViewportId::ROOT)
-        .is_some_and(|v| v.commands.contains(&ViewportCommand::CancelClose))
+        .is_some_and(|v| {
+            v.commands.contains(&ViewportCommand::CancelClose)
+                && !v.commands.contains(&ViewportCommand::Close)
+        })
 }
 
 #[test]
@@ -113,6 +120,38 @@ fn no_folder_asks_as_cmd_s_does() {
     assert_eq!(backups(dir.path()), 1);
     let e = shared.lock().expect("lock");
     assert_eq!(backup::backup_folder(&e).as_deref(), Some(dir.path()));
+}
+
+#[test]
+/// R-MD-8: the folder prompt does not block. The window stays open, and the app keeps drawing frames,
+/// until it is answered; then the backup is written and the window closes.
+fn the_folder_prompt_waits_without_blocking() {
+    let dir = TempDir::new().expect("temp folder");
+    let files = FakeDialogs::default();
+    files.push_answer(Some(dir.path().to_path_buf()));
+    files.hold();
+    let mut app = app_with(None, &files);
+    let mut h = harness(&mut app);
+    h.run();
+    assert!(close_window(&mut h), "held open while the prompt shows");
+    for _ in 0..3 {
+        assert!(close_window(&mut h), "a repeated close is held too");
+    }
+    assert_eq!(backups(dir.path()), 0, "nothing written yet");
+    assert_eq!(
+        files.calls(),
+        ["pick_folder:Set Backup Folder"],
+        "asked once"
+    );
+    files.release();
+    h.step();
+    let closed = h
+        .output()
+        .viewport_output
+        .get(&ViewportId::ROOT)
+        .is_some_and(|v| v.commands.contains(&ViewportCommand::Close));
+    assert!(closed, "the window closes once the message is dismissed");
+    assert_eq!(backups(dir.path()), 1);
 }
 
 #[test]

@@ -16,6 +16,8 @@ use pf_model::AccountId;
 
 use super::Outcome;
 use crate::app::UiCtx;
+use crate::file_jobs::FilePurpose;
+use crate::files::FileAsk;
 use crate::widgets::colors;
 
 pub use translate::SubDialog;
@@ -97,13 +99,17 @@ pub fn open(cx: &mut UiCtx, csv_text: &str, is_monarch: bool, target: Option<Acc
         })));
 }
 
-/// Asks for a bank CSV and opens the wizard for `account` (Account detail, Reality only). A file that
-/// cannot be read is an alert.
+/// Asks for a bank CSV to import into `account` (Account detail, Reality only).
 pub fn pick_bank_csv(cx: &mut UiCtx, account: AccountId) {
-    let Some(path) = cx.files.pick_file("Import CSV", &["csv", "txt"]) else {
-        return;
-    };
-    match std::fs::read_to_string(&path) {
+    cx.ask_file(
+        FilePurpose::BankCsv(account),
+        FileAsk::file("Import CSV", &["csv", "txt"]),
+    );
+}
+
+/// Opens the wizard for `account` on the chosen CSV. A file that cannot be read is an alert.
+pub fn bank_csv_chosen(cx: &mut UiCtx, account: AccountId, path: &std::path::Path) {
+    match std::fs::read_to_string(path) {
         Ok(text) => open(cx, &text, false, Some(account)),
         Err(e) => cx
             .dialogs

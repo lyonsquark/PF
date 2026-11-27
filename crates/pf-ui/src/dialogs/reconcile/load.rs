@@ -5,8 +5,12 @@ use pf_core::csv_import::{parse_csv_amount, parse_csv_date};
 use pf_core::reconcile::{parse_statement_csv, parse_statement_json};
 use pf_model::AccountId;
 
+use std::path::Path;
+
 use super::Action;
 use crate::app::UiCtx;
+use crate::file_jobs::FilePurpose;
+use crate::files::FileAsk;
 use crate::widgets::colors;
 
 /// The Load step's fields.
@@ -54,7 +58,10 @@ pub(super) fn show(
     ui.label(format!("Account: {name}"));
     ui.label("Choose a statement file: JSON, or a CSV of the statement's lines.");
     if ui.button("Choose File…").clicked() {
-        choose(cx, load, action);
+        cx.ask_file(
+            FilePurpose::Statement,
+            FileAsk::file("Choose Statement", &["json", "csv"]),
+        );
     }
     if let Some(file) = &load.csv_name {
         ui.separator();
@@ -78,12 +85,9 @@ pub(super) fn show(
     }
 }
 
-/// Picks and reads a file. JSON goes straight to the Review step; CSV waits for its balances.
-fn choose(cx: &mut UiCtx, load: &mut LoadState, action: &mut Action) {
-    let Some(path) = cx.files.pick_file("Choose Statement", &["json", "csv"]) else {
-        return;
-    };
-    let text = match std::fs::read_to_string(&path) {
+/// Reads the chosen file. JSON goes straight to the Review step; CSV waits for its balances.
+pub(super) fn read_chosen(load: &mut LoadState, action: &mut Action, path: &Path) {
+    let text = match std::fs::read_to_string(path) {
         Ok(t) => t,
         Err(e) => {
             load.error = Some(format!("Failed to read the file: {e}"));
