@@ -4,6 +4,9 @@
 //! is asked for or the "Backup Saved" message shows, and the window is closed again afterwards.
 //! Cmd-Q skips the close request and ends in `on_exit`, which has no later frame, so that path
 //! (`exit_backup_blocking`) waits on its dialogs.
+//!
+//! When the window may finally close, `close_window` quits through `quit::quit` on macOS
+//! (`terminate:`, which runs `on_exit` too) rather than letting eframe drop the window.
 
 use std::path::{Path, PathBuf};
 
@@ -28,6 +31,11 @@ pub struct ExitState {
     pub failed: bool,
     /// Waiting for the folder prompt; the window stays open meanwhile.
     pub waiting: bool,
+    /// Close by quitting the app (`quit::quit`) instead of letting the window close. Set by the
+    /// desktop app; tests leave it off, as quitting would end the test process.
+    pub quit_on_close: bool,
+    /// The quit has been scheduled.
+    pub quitting: bool,
 }
 
 /// How a backup attempt ended.
@@ -71,6 +79,7 @@ pub(crate) fn backup_into_new_folder(cx: &mut UiCtx, folder: &Path) -> BackupOut
 /// R-MD-8: the window was asked to close. Call each frame while that request is set.
 pub(crate) fn on_close_requested(cx: &mut UiCtx, ctx: &egui::Context) {
     if cx.jobs.exit.done || !settings::backup_on_exit(cx.engine) {
+        close_window(cx, ctx, true);
         return;
     }
     if cx.jobs.exit.waiting {
@@ -152,11 +161,26 @@ fn finish_exit(cx: &mut UiCtx, ctx: &egui::Context, outcome: &BackupOutcome, in_
         }
         BackupOutcome::Unchanged | BackupOutcome::Cancelled => {
             cx.jobs.exit.done = true;
-            if !in_close_frame {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-            }
+            close_window(cx, ctx, in_close_frame);
         }
         BackupOutcome::Asking => {}
+    }
+}
+
+/// Lets the window close. In the frame of the close request that means not cancelling it; later it
+/// means sending `Close`. With `quit_on_close` the app quits instead (see the module docs), and the
+/// close is held until the process ends.
+pub(crate) fn close_window(cx: &mut UiCtx, ctx: &egui::Context, in_close_frame: bool) {
+    // `quit` is only called once; it returns false where the platform has no such quit.
+    if cx.jobs.exit.quit_on_close && (cx.jobs.exit.quitting || crate::quit::quit()) {
+        cx.jobs.exit.quitting = true;
+        if in_close_frame {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        }
+        return;
+    }
+    if !in_close_frame {
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 }
 

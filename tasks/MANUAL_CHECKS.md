@@ -74,6 +74,12 @@ Things the tests cannot judge: how things look and feel. Tick them off as you go
 - [ ] Close the window (red button) with changes: the "Backup Saved" message appears as a sheet, and the window closes after OK.
 - [ ] Close the window with no backup folder set: the folder sheet appears; Cancel still closes the window.
 
+## Closing the window quits the app (terminate:)
+- [ ] With no changes since the last backup, click the red close button: PF quits completely (gone from the Dock, no crash report).
+- [ ] Make a change, click the red button: the "Backup Saved" sheet shows; after OK, PF quits completely.
+- [ ] Turn off "Back up automatically when the app exits", click the red button: PF quits at once.
+- [ ] ⌘Q and PF menu → Quit still back up and quit as before.
+
 ## Known gaps to decide on
 - Vertical scrolling may also rubber-band at the top and bottom (egui's own scroll). Tell me if it bothers you.
 - Glyphs were replaced with plain text (+, •, ×, -, Open/Attach, "Active", "Edit", "Apply"). Emoji now draw. Say if you want the symbols back where the font has them.

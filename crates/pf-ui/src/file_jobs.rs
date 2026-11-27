@@ -111,7 +111,7 @@ pub fn poll(cx: &mut UiCtx, ctx: &egui::Context) {
     };
     if dismissed && let Some((after, _)) = cx.jobs.message.take() {
         if after == AfterMessage::CloseWindow {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            backup_flow::close_window(cx, ctx, false);
         }
         ctx.request_repaint();
     }

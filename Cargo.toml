@@ -44,7 +44,8 @@ egui_plot = "0.38"
 rfd = "0.18"
 muda = { version = "0.22", default-features = false }
 objc2 = { version = "0.6", default-features = false, features = ["std"] }
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSApplication"] }
+dispatch2 = { version = "0.3", default-features = false, features = ["std"] }
 
 # tests
 proptest = "1.12"

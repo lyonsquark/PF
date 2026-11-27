@@ -10,6 +10,7 @@ pub mod files;
 pub mod fonts;
 #[cfg(target_os = "macos")]
 pub mod native_menu;
+pub mod quit;
 pub mod scenario_menu;
 pub mod screen;
 pub mod screens;

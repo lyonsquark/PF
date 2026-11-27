@@ -293,6 +293,8 @@ impl eframe::App for PfApp {
             self.native_menu_tried = true;
             self.native_menu = crate::native_menu::NativeMenu::install();
         }
+        // Closing the window quits the app instead (see `quit`); never in kittest, which skips this.
+        self.jobs.exit.quit_on_close = true;
         self.ui_root(ui);
     }
 
