@@ -108,7 +108,7 @@ pub fn run(cmd: &Command, db: &Path) -> Result<String, Failure> {
             let text = export_markdown(&e);
             match out {
                 Some(path) => {
-                    fs::write(path, text).map_err(|err| {
+                    pf_engine::atomic::write_atomic(path, text.as_bytes()).map_err(|err| {
                         Failure::error(format!("cannot write {}: {err}", path.display()))
                     })?;
                     Ok(String::new())

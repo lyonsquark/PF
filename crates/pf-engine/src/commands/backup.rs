@@ -128,20 +128,15 @@ pub fn backup_is_current(e: &Engine, folder: &Path) -> bool {
 }
 
 /// Cmd-S backup. Writes `export_markdown(e)` into `folder` under a free `PFBackup_*.md` name
-/// stamped with the engine's instant in its time zone, through a `.tmp` file that is renamed into
-/// place (atomic). Returns the full path, for the toast `Backup saved to: {path}`. An I/O failure
+/// stamped with the engine's instant in its time zone, with `atomic::write_atomic` (a flushed
+/// temporary file renamed into place). Returns the full path, for the toast `Backup saved to: {path}`. An I/O failure
 /// is `Store("Failed to create backup: {error}")`.
 pub fn perform_backup(e: &Engine, folder: &Path) -> Result<PathBuf> {
     let content = export_markdown(e);
     let now = e.now().to_zoned(e.tz().clone());
     let name = free_backup_name(folder, &backup_stem(&now));
     let target = folder.join(&name);
-    let tmp = folder.join(format!("{name}.tmp"));
-    let written =
-        std::fs::write(&tmp, content.as_bytes()).and_then(|()| std::fs::rename(&tmp, &target));
-    if let Err(err) = written {
-        // Best effort: the temp file may not exist, which is fine.
-        let _ = std::fs::remove_file(&tmp);
+    if let Err(err) = crate::atomic::write_atomic(&target, content.as_bytes()) {
         return Err(EngineError::Store(format!(
             "Failed to create backup: {err}"
         )));

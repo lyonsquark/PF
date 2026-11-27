@@ -1,6 +1,7 @@
 //! The engine: `Engine::apply` is the only way to change data. Also holds undo/redo, persistence,
 //! UI-level state and the `World` test helper.
 
+pub mod atomic;
 pub mod commands;
 pub mod engine;
 pub mod error;

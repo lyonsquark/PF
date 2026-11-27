@@ -28,7 +28,7 @@ pub fn export_markdown(cx: &mut UiCtx) {
 
 /// Writes the export built by `export_markdown` to the chosen `path`.
 pub fn save_export(cx: &mut UiCtx, content: &str, path: &Path) {
-    if let Err(e) = std::fs::write(path, content.as_bytes()) {
+    if let Err(e) = pf_engine::atomic::write_atomic(path, content.as_bytes()) {
         cx.dialogs.alert(ALERT_TITLE, format!("Export failed: {e}"));
     }
 }
