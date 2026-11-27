@@ -20,6 +20,7 @@ pub struct NativeMenu {
 impl NativeMenu {
     /// Installs the menu bar for the running application. Call once, after the window system is up.
     pub fn install() -> Option<Self> {
+        disable_window_tabbing();
         let menu = Menu::new();
         let mut entries = Vec::new();
         let mut item = |text: &str, action: MenuAction, accel: Option<Accelerator>| {
@@ -141,5 +142,14 @@ impl NativeMenu {
         } else {
             "Show Sidebar"
         });
+    }
+}
+
+/// Turns off macOS automatic window tabbing, which removes View > Show Tab Bar and Show All Tabs.
+/// PF has one window, so a tab bar could never hold a second tab.
+fn disable_window_tabbing() {
+    // `install` runs from an eframe callback, which is always on the main thread; off it, skip.
+    if let Some(mtm) = objc2::MainThreadMarker::new() {
+        objc2_app_kit::NSWindow::setAllowsAutomaticWindowTabbing(false, mtm);
     }
 }

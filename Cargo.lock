@@ -2647,6 +2647,8 @@ dependencies = [
  "jiff 0.2.46",
  "log",
  "muda",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
  "pf-core",
  "pf-engine",
  "pf-model",
