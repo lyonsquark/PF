@@ -3,42 +3,44 @@
 Things the tests cannot judge: how things look and feel. Tick them off as you go.
 
 ## Account screen (T15b, T15c, T16)
-- [ ] Click a payee, amount, memo, category, contexts and status: each edit is one Edit-menu entry, and ⌘Z reverses it.
-- [ ] Esc cancels an in-progress payee or amount edit.
-- [ ] Right-click anywhere on a row: Add to Budget, Duplicate, Delete appear. Duplicate selects the copies.
-- [ ] Find button and ⌘F open and close the search bar; try each scope, a date range, and the "N results" count.
-- [ ] Attach a PDF, Open it, remove it. Try a .exe to see the "Unsafe Attachment" alert.
-- [ ] Hover a row: Attach, Open and the tag "+" appear. Off the row they hide.
-- [ ] Sideways scroll stops at both ends (no rubber band at the left).
-- [ ] "+ Add Transaction" (blue) and ⌘N: Save, Save & Another, transfers, Rec.
-- [ ] Sidebar "+" adds an account. Edit Account: Calculate fills the starting balance; Cancel discards.
+- [x] Sidebar "+" adds an account. Edit Account: Calculate fills the starting balance; Cancel discards.
+- [x] "+ Add Transaction" (blue) and ⌘N: Save, Save & Another, transfers, Rec.
+- [x] Sideways scroll stops at both ends (no rubber band at the left).
+- [x] Hover a row: Attach, Open and the tag "+" appear. Off the row they hide.
+- [x] Attach a PDF, Open it, remove it. Try a .exe to see the "Unsafe Attachment" alert.
+- [x] Find button and ⌘F open and close the search bar; try each scope, a date range, and the "N results" count.
+- [x] Right-click anywhere on a row: Add to Budget, Duplicate, Delete appear. Duplicate selects the copies.
+- [x] Esc cancels an in-progress payee or amount edit.
+- [x] Click a payee, amount, memo, category, contexts and status: each edit is one Edit-menu entry, and ⌘Z reverses it.
+- [x] Esc cancels an in-progress payee or amount edit.
+- [x] Click a payee, amount, memo, category, contexts and status: each edit is one Edit-menu entry, and ⌘Z reverses it.
 
 ## Budget (T17)
-- [ ] Top-aligned amounts in the table; income green.
-- [ ] Add a Specific Months item (ticks Jan/Apr/Jul), an Expense (name fills from category), and an End Date.
-- [ ] Double-click a row opens the editor (not tested automatically).
-- [ ] Project into a new scenario: the count, the item list with previews, All/None per section, auto-close.
-- [ ] Reproject appears in the editor only after a projection.
-- [ ] Sideways scroll stops at both ends.
+- [x] Sideways scroll stops at both ends.
+- [x] Reproject appears in the editor only after a projection.
+- [x] Project into a new scenario: the count, the item list with previews, All/None per section, auto-close.
+- [x] Double-click a row opens the editor (not tested automatically).
+- [x] Add a Specific Months item (ticks Jan/Apr/Jul), an Expense (name fills from category), and an End Date.
+- [x] Top-aligned amounts in the table; income green.
 
 ## Obligations (T18)
-- [ ] Add one (context name fills from the name), move it to Spending from its detail, delete it and undo.
-- [ ] Empty status sections are hidden.
-- [ ] In a scenario, the card balance stays the Reality balance.
-- [ ] Detail: progress bar, Set / remove due date, notes commit on focus loss.
+- [x] Detail: progress bar, Set / remove due date, notes commit on focus loss.
+- [x] In a scenario, the card balance stays the Reality balance.
+- [x] Empty status sections are hidden.
+- [x] Add one (context name fills from the name), move it to Spending from its detail, delete it and undo.
 
 ## Scenarios (T19)
-- [ ] Click a scenario to activate it: the toolbar menu and the dashboard follow.
-- [ ] Edit a scenario; Create a new one (purple dot).
-- [ ] Delete the active scenario, then ⌘Z.
-
-## Categories and contexts (T20)
-- [ ] Double-click a category to edit; a single click does nothing.
-- [ ] Create a child category: it sits under its parent, indented.
-- [ ] Type a bad pattern (e.g. "[bad") on Save: the alert lists it and it is removed.
-- [ ] Apply in the editor: the count message appears and the editor stays open.
-- [ ] Archive, Unarchive, and Delete a context that an obligation uses (refused with a message).
+- [x] Edit a scenario; Create a new one (purple dot).
+- [x] Click a scenario to activate it: the toolbar menu and the dashboard followDelete the active scenario, then ⌘Z.
+- [x] Edit a scenario; Create a new one (purple dot).
+- [x] Click a scenario to activate it: the toolbar menu and the dashboard follow.
 - [ ] Emoji category icons draw (they used to crash the app; now enabled).
+- [x] Archive, Unarchive, and Delete a context that an obligation uses (refused with a message).
+- [x] Apply in the editor: the count message appears and the editor stays open.
+- [x] Type a bad pattern (e.g. "[bad") on Save: the alert lists it and it is removed.
+- [x] Create a child category: it sits under its parent, indented.
+- [x] Double-click a category to edit; a single click does nothing.
+- [x] Delete the active scenario, then ⌘Z.
 
 ## CSV import (T22)
 - [ ] Import `../PFApp/HSATransactionsAsOf_03022026.csv` into a test account: columns, step 2, summary. Undo removes the rows.
@@ -60,8 +62,8 @@ Things the tests cannot judge: how things look and feel. Tick them off as you go
 - [ ] `/reconcile` on a card statement with separate charge and credit tables: a proposal is posted; Difference is $0.00 or explained.
 - [ ] `/reconcile` on a card statement with one signed table: same.
 - [ ] `/reconcile` on a checking statement: same.
-- [ ] `/reconcile` with PFRust closed: it stops and says to open PFRust.
-- [ ] Deliberately change one PFRust amount (a tip) first: it is listed under "Amount differs" with a sensible explanation.
+- [ ] `/reconcile` with PF closed: it stops and says to open PF.
+- [ ] Deliberately change one PF amount (a tip) first: it is listed under "Amount differs" with a sensible explanation.
 - [ ] Click Review on the banner and Finish: transactions become Reconciled; one undo reverses it.
 
 ## Known gaps to decide on

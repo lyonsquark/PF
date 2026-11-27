@@ -22,6 +22,9 @@ rust_decimal = { workspace = true }
 jiff = { workspace = true }
 log = { workspace = true }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+muda = { workspace = true }
+
 [dev-dependencies]
 pf-model = { workspace = true, features = ["test-support"] }
 egui_kittest = { workspace = true }

@@ -36,6 +36,21 @@ const SEARCH: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::
 /// Cmd-\: show or hide the sidebar.
 const TOGGLE_SIDEBAR: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Backslash);
 
+/// A command chosen from the native menu bar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuAction {
+    /// File > Backup Data.
+    Backup,
+    /// Edit > Undo.
+    Undo,
+    /// Edit > Redo.
+    Redo,
+    /// View > Hide or Show Sidebar.
+    ToggleSidebar,
+    /// View > a screen.
+    Go(Screen),
+}
+
 /// Everything a screen or dialog may touch during one frame. Built fresh each frame by `ui_root`.
 pub struct UiCtx<'a> {
     /// The locked engine; all writes go through `pf_engine::commands::*`.
@@ -70,6 +85,12 @@ pub struct PfApp {
     exit_backup_done: bool,
     /// The exit backup failed once and the app stayed open to say so. The next close goes ahead.
     exit_backup_failed: bool,
+    /// The macOS menu bar; when set, the in-window menu bar is not drawn.
+    #[cfg(target_os = "macos")]
+    native_menu: Option<crate::native_menu::NativeMenu>,
+    /// Installing the native menu was attempted, so a failure is not retried every frame.
+    #[cfg(target_os = "macos")]
+    native_menu_tried: bool,
 }
 
 /// How a backup attempt ended.
@@ -101,6 +122,10 @@ impl PfApp {
             keep_alive: Vec::new(),
             exit_backup_done: false,
             exit_backup_failed: false,
+            #[cfg(target_os = "macos")]
+            native_menu: None,
+            #[cfg(target_os = "macos")]
+            native_menu_tried: false,
         }
     }
 
@@ -209,7 +234,27 @@ impl PfApp {
         if !cx.dialogs.is_open() && ui.ctx().input_mut(|i| i.consume_shortcut(&TOGGLE_SIDEBAR)) {
             self.sidebar_open = !self.sidebar_open;
         }
-        egui::Panel::top("menu").show(ui, |ui| menu_bar(&mut cx, ui, &mut self.sidebar_open));
+        #[cfg(target_os = "macos")]
+        let native = self.native_menu.is_some();
+        #[cfg(not(target_os = "macos"))]
+        let native = false;
+        if native {
+            #[cfg(target_os = "macos")]
+            if let Some(menu) = &self.native_menu {
+                menu.sync(
+                    cx.engine.undo_name(),
+                    cx.engine.redo_name(),
+                    self.sidebar_open,
+                );
+                for action in menu.poll() {
+                    if !cx.dialogs.is_open() {
+                        run_menu_action(&mut cx, action, &mut self.sidebar_open);
+                    }
+                }
+            }
+        } else {
+            egui::Panel::top("menu").show(ui, |ui| menu_bar(&mut cx, ui, &mut self.sidebar_open));
+        }
         egui::Panel::top("toolbar").show(ui, |ui| toolbar(&mut cx, ui));
         egui::Panel::left("sidebar")
             .resizable(true)
@@ -276,6 +321,12 @@ impl PfApp {
 
 impl eframe::App for PfApp {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        // The window system is up by the first frame, so the macOS menu bar can be installed now.
+        #[cfg(target_os = "macos")]
+        if self.native_menu.is_none() && !self.native_menu_tried {
+            self.native_menu_tried = true;
+            self.native_menu = crate::native_menu::NativeMenu::install();
+        }
         self.ui_root(ui);
     }
 
@@ -367,6 +418,18 @@ fn menu_bar(cx: &mut UiCtx, ui: &mut Ui, sidebar_open: &mut bool) {
             view_item(cx, ui, "Settings", Screen::Settings);
         });
     });
+}
+
+/// Runs a command chosen from the native menu bar.
+#[cfg(target_os = "macos")]
+fn run_menu_action(cx: &mut UiCtx, action: MenuAction, sidebar_open: &mut bool) {
+    match action {
+        MenuAction::Backup => backup_now(cx),
+        MenuAction::Undo => undo(cx),
+        MenuAction::Redo => redo(cx),
+        MenuAction::ToggleSidebar => *sidebar_open = !*sidebar_open,
+        MenuAction::Go(screen) => *cx.screen = screen,
+    }
 }
 
 /// A menu item with its shortcut drawn on the right. The accessible label is the plain item name
