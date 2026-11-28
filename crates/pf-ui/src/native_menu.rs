@@ -2,7 +2,7 @@
 //! menu bar, which stays for other platforms and for tests. Menu clicks come back as `MenuAction`s.
 
 use muda::accelerator::{Accelerator, Code, Modifiers};
-use muda::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
+use muda::{AboutMetadata, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
 
 use crate::app::MenuAction;
 use crate::screen::Screen;
@@ -68,7 +68,7 @@ impl NativeMenu {
             "PF",
             true,
             &[
-                &PredefinedMenuItem::about(None, None),
+                &PredefinedMenuItem::about(None, Some(about_metadata())),
                 &PredefinedMenuItem::separator(),
                 &PredefinedMenuItem::services(None),
                 &PredefinedMenuItem::separator(),
@@ -142,6 +142,16 @@ impl NativeMenu {
         } else {
             "Show Sidebar"
         });
+    }
+}
+
+/// The About panel's version line, "Version 1.2.0 (703e794)": the app version, then the git commit
+/// it was built from (set by `build.rs`).
+fn about_metadata() -> AboutMetadata {
+    AboutMetadata {
+        version: Some(env!("CARGO_PKG_VERSION").to_owned()),
+        short_version: Some(env!("PF_GIT_COMMIT").to_owned()),
+        ..Default::default()
     }
 }
 
