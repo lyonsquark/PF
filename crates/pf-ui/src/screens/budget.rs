@@ -1,5 +1,6 @@
 //! Budget screen (T17, Swift `BudgetView`): the Bills, Expenses and Incomes tabs, a table of the
-//! items on the tab, a context menu (Edit, Delete), and the Project and Add buttons. Writes go
+//! items on the tab with ended items under an "Archived" row (R-BUD-3), a context menu (Edit,
+//! Delete), and the Project and Add buttons. Writes go
 //! through `commands::budget`; the dialogs live in `dialogs::{budget_item, projection}`.
 
 use std::collections::BTreeSet;
@@ -20,10 +21,11 @@ use crate::dialogs::projection::ProjectionForm;
 use crate::widgets::col_fit::fit;
 use crate::widgets::colors;
 
-/// Row height in points.
-/// Width of the name, category and account columns, in points.
+/// Width of the name column, in points.
 const NAME_WIDTH: f32 = 160.0;
+/// Width of the category and account columns, in points.
 const TEXT_WIDTH: f32 = 140.0;
+/// Row height in points.
 const ROW_HEIGHT: f32 = 24.0;
 /// Header row height in points.
 const HEADER_HEIGHT: f32 = 20.0;
@@ -36,8 +38,10 @@ pub struct State {
     pub selection: BTreeSet<BudgetItemId>,
     /// The table's sideways scroll (clamped at both ends).
     pub hscroll: crate::widgets::hscroll::HScroll,
-    /// The rows of the current tab, cached per engine revision and tab.
-    rows: Cached<BudgetItemType, Vec<BudgetRow>>,
+    /// Whether the Archived rows are shown (R-BUD-3). On until the user hides them.
+    pub show_archived: bool,
+    /// The rows of the current tab, cached per engine revision, tab and today.
+    rows: Cached<(BudgetItemType, Date), BudgetRows>,
 }
 
 impl Default for State {
@@ -46,6 +50,7 @@ impl Default for State {
             tab: BudgetItemType::Bill,
             selection: BTreeSet::new(),
             hscroll: Default::default(),
+            show_archived: true,
             rows: Cached::default(),
         }
     }
@@ -68,8 +73,19 @@ pub struct BudgetRow {
     pub frequency_label: String,
     /// First occurrence.
     pub start: Date,
+    /// Last date projected, if any.
+    pub end: Option<Date>,
     /// The live account's name, if any.
     pub account: Option<String>,
+}
+
+/// The rows of one tab, split by R-BUD-3.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct BudgetRows {
+    /// Items with no end date, or one today or later.
+    pub active: Vec<BudgetRow>,
+    /// Items whose end date is before today, still sorted by name.
+    pub archived: Vec<BudgetRow>,
 }
 
 /// The tab title: the type's label with an "s" (Swift `rawValue + "s"`): "Bills", "Expenses", "Incomes".
@@ -102,6 +118,7 @@ pub fn build_rows(db: &Db, tab: BudgetItemType) -> Vec<BudgetRow> {
             is_income: b.item_type == BudgetItemType::Income,
             frequency_label: frequency_label(b.frequency, b.specific_months.len()),
             start: b.start_date,
+            end: b.end_date,
             account: b
                 .account_id
                 .and_then(|a| db.account(a))
@@ -109,6 +126,15 @@ pub fn build_rows(db: &Db, tab: BudgetItemType) -> Vec<BudgetRow> {
                 .map(|a| a.name.clone()),
         })
         .collect()
+}
+
+/// R-BUD-3: an item is archived once its end date is before `today`. Ending today is still active,
+/// and moving the end date to today or later brings it back. The order within each part is kept.
+pub fn split_archived(rows: Vec<BudgetRow>, today: Date) -> BudgetRows {
+    let (archived, active) = rows
+        .into_iter()
+        .partition(|r| r.end.is_some_and(|end| end < today));
+    BudgetRows { active, archived }
 }
 
 /// "Specific Months (n)" for a specific-months item; otherwise the frequency's label.
@@ -163,10 +189,11 @@ pub fn show(cx: &mut UiCtx, st: &mut State, ui: &mut Ui) {
     ui.separator();
 
     let tab = st.tab;
-    let rows = st
-        .rows
-        .get(revision, &tab, || build_rows(cx.engine.db(), tab));
-    if rows.is_empty() {
+    let today = cx.engine.today();
+    let rows = st.rows.get(revision, &(tab, today), || {
+        split_archived(build_rows(cx.engine.db(), tab), today)
+    });
+    if rows.active.is_empty() && rows.archived.is_empty() {
         ui.add_space(24.0);
         ui.vertical_centered(|ui| ui.label(RichText::new("No budget items").weak()));
     } else {
@@ -177,6 +204,7 @@ pub fn show(cx: &mut UiCtx, st: &mut State, ui: &mut Ui) {
             &mut st.selection,
             &mut actions,
             &mut st.hscroll,
+            &mut st.show_archived,
         );
     }
 
@@ -210,16 +238,47 @@ pub fn show(cx: &mut UiCtx, st: &mut State, ui: &mut Ui) {
     }
 }
 
-/// The table: name, category, amount, frequency, start date and account. A click selects, ⌘-click
-/// toggles, double-click opens the editor, and the context menu offers Edit (one row) and Delete.
+/// One line of the table.
+enum Entry<'a> {
+    /// An item; `true` when it is archived (drawn dimmed).
+    Item(&'a BudgetRow, bool),
+    /// The "Archived (n)" row that shows or hides the archived items (R-BUD-3).
+    ArchivedHeader(usize),
+}
+
+/// The lines of the table: the active items, then, when there are any, the Archived row and (unless
+/// hidden) the archived items.
+fn entries(rows: &BudgetRows, show_archived: bool) -> Vec<Entry<'_>> {
+    let mut entries: Vec<Entry> = rows.active.iter().map(|r| Entry::Item(r, false)).collect();
+    if !rows.archived.is_empty() {
+        entries.push(Entry::ArchivedHeader(rows.archived.len()));
+        if show_archived {
+            entries.extend(rows.archived.iter().map(|r| Entry::Item(r, true)));
+        }
+    }
+    entries
+}
+
+/// `text`, dimmed for an archived row.
+fn cell(text: impl Into<String>, archived: bool) -> RichText {
+    let text = RichText::new(text);
+    if archived { text.weak() } else { text }
+}
+
+/// The table: name, category, amount, frequency, start and end dates, and account. A click selects,
+/// ⌘-click toggles, double-click opens the editor, and the context menu offers Edit (one row) and
+/// Delete. Clicking the Archived row shows or hides the archived items.
 fn table(
     ui: &mut Ui,
-    rows: &[BudgetRow],
+    rows: &BudgetRows,
     tab: BudgetItemType,
     selection: &mut BTreeSet<BudgetItemId>,
     actions: &mut Vec<Action>,
     hscroll: &mut crate::widgets::hscroll::HScroll,
+    show_archived: &mut bool,
 ) {
+    let lines = entries(rows, *show_archived);
+    let mut toggle_archived = false;
     let modifiers = ui.input(|i| i.modifiers);
     let mut clicked: Option<BudgetItemId> = None;
     let mut double: Option<BudgetItemId> = None;
@@ -229,6 +288,7 @@ fn table(
     let amount_w = fit(ui, "Amount", &["-$999,999.99"]);
     let frequency_w = fit(ui, "Frequency", &["Specific Months (12)"]);
     let start_w = fit(ui, "Start Date", &["Sep 30, 2026"]);
+    let end_w = fit(ui, "End Date", &["Sep 30, 2026"]);
     let account_w = TEXT_WIDTH;
     crate::widgets::hscroll::show(ui, hscroll, |ui| {
         TableBuilder::new(ui)
@@ -242,6 +302,7 @@ fn table(
             .column(Column::initial(amount_w))
             .column(Column::initial(frequency_w))
             .column(Column::initial(start_w))
+            .column(Column::initial(end_w))
             .column(Column::initial(account_w))
             .header(HEADER_HEIGHT, |mut header| {
                 for title in [
@@ -250,6 +311,7 @@ fn table(
                     "Amount",
                     "Frequency",
                     "Start Date",
+                    "End Date",
                     "Account",
                 ] {
                     header.col(|ui| {
@@ -258,15 +320,38 @@ fn table(
                 }
             })
             .body(|body| {
-                body.rows(ROW_HEIGHT, rows.len(), |mut row| {
-                    let r = &rows[row.index()];
+                body.rows(ROW_HEIGHT, lines.len(), |mut row| {
+                    let (r, archived) = match lines[row.index()] {
+                        Entry::Item(r, archived) => (r, archived),
+                        Entry::ArchivedHeader(count) => {
+                            row.col(|ui| {
+                                let label = RichText::new(format!("Archived ({count})")).strong();
+                                let hint = if *show_archived {
+                                    "Hide items that have ended"
+                                } else {
+                                    "Show items that have ended"
+                                };
+                                if ui
+                                    .add(egui::Button::new(label).frame(false))
+                                    .on_hover_text(hint)
+                                    .clicked()
+                                {
+                                    toggle_archived = true;
+                                }
+                            });
+                            row.col(|ui| {
+                                ui.label(RichText::new("Ended before today").weak());
+                            });
+                            return;
+                        }
+                    };
                     row.set_selected(selection.contains(&r.id));
                     row.col(|ui| {
-                        ui.label(&r.name);
+                        ui.label(cell(&r.name, archived));
                     });
                     row.col(|ui| match &r.category_label {
                         Some(name) => {
-                            ui.label(name);
+                            ui.label(cell(name, archived));
                         }
                         None => {
                             ui.label(RichText::new("Uncategorized").weak());
@@ -275,9 +360,9 @@ fn table(
                     row.col(|ui| {
                         // Top-aligned, like the other cells; right-aligned as money.
                         ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-                            // Income is green (Swift).
-                            let text = RichText::new(format::format_currency(r.amount));
-                            if r.is_income {
+                            // Income is green (Swift); an archived row is dimmed instead.
+                            let text = cell(format::format_currency(r.amount), archived);
+                            if r.is_income && !archived {
                                 ui.label(text.color(colors::GREEN));
                             } else {
                                 ui.label(text);
@@ -285,14 +370,22 @@ fn table(
                         });
                     });
                     row.col(|ui| {
-                        ui.label(&r.frequency_label);
+                        ui.label(cell(&r.frequency_label, archived));
                     });
                     row.col(|ui| {
-                        ui.label(format_date(r.start));
+                        ui.label(cell(format_date(r.start), archived));
+                    });
+                    row.col(|ui| match r.end {
+                        Some(end) => {
+                            ui.label(cell(format_date(end), archived));
+                        }
+                        None => {
+                            ui.label(RichText::new("—").weak());
+                        }
                     });
                     row.col(|ui| match &r.account {
                         Some(name) => {
-                            ui.label(name);
+                            ui.label(cell(name, archived));
                         }
                         None => {
                             ui.label(RichText::new("—").weak());
@@ -327,6 +420,13 @@ fn table(
                 });
             });
     });
+    if toggle_archived {
+        *show_archived = !*show_archived;
+        if !*show_archived {
+            // A hidden row must not be edited or deleted through the selection.
+            selection.retain(|id| !rows.archived.iter().any(|r| r.id == *id));
+        }
+    }
     if let Some(id) = double {
         selection.clear();
         selection.insert(id);
@@ -408,6 +508,70 @@ mod tests {
             vec!["Food"]
         );
         assert!(build_rows(&db, BudgetItemType::Income).is_empty());
+    }
+
+    /// A row named `name` ending on `end` (`YYYY-MM-DD`), if given.
+    fn row(name: &str, end: Option<&str>) -> BudgetRow {
+        BudgetRow {
+            id: BudgetItemId(name.len() as i64),
+            name: name.to_owned(),
+            category_label: None,
+            amount: Decimal::ONE,
+            is_income: false,
+            frequency_label: "Monthly".to_owned(),
+            start: jiff::civil::date(2025, 1, 1),
+            end: end.map(|d| d.parse().expect("a date")),
+            account: None,
+        }
+    }
+
+    #[test]
+    /// Covers: R-BUD-3. An end date before today archives; ending today, later, or never stays active.
+    /// Each part keeps the name order.
+    fn r_bud_3_ended_items_are_archived() {
+        let today = jiff::civil::date(2026, 3, 15);
+        let rows = vec![
+            row("A ended", Some("2026-03-14")),
+            row("B today", Some("2026-03-15")),
+            row("C later", Some("2026-12-31")),
+            row("D never", None),
+            row("E ended", Some("2025-06-30")),
+        ];
+        let split = split_archived(rows, today);
+        assert_eq!(names(&split.active), vec!["B today", "C later", "D never"]);
+        assert_eq!(names(&split.archived), vec!["A ended", "E ended"]);
+    }
+
+    #[test]
+    /// Covers: R-BUD-3. The Archived row follows the active items, only when some are archived, and
+    /// hiding leaves just the row.
+    fn r_bud_3_archived_row_shows_or_hides_items() {
+        let rows = BudgetRows {
+            active: vec![row("Rent", None)],
+            archived: vec![row("Old gym", Some("2025-01-31"))],
+        };
+        let kinds = |show| {
+            entries(&rows, show)
+                .iter()
+                .map(|e| match e {
+                    Entry::Item(r, archived) => {
+                        format!("{}{}", r.name, if *archived { "*" } else { "" })
+                    }
+                    Entry::ArchivedHeader(n) => format!("Archived ({n})"),
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(kinds(true), ["Rent", "Archived (1)", "Old gym*"]);
+        assert_eq!(kinds(false), ["Rent", "Archived (1)"]);
+        let none = BudgetRows {
+            active: vec![row("Rent", None)],
+            archived: Vec::new(),
+        };
+        assert_eq!(
+            entries(&none, true).len(),
+            1,
+            "no Archived row without archived items"
+        );
     }
 
     #[test]

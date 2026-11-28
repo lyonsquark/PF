@@ -311,3 +311,50 @@ fn ui_budget_reproject_section_only_after_projection() {
         );
     }
 }
+
+#[test]
+/// R-BUD-3: the End Date column shows the date; an item that ended before today is listed under
+/// "Archived (1)", and clicking that row hides it and shows it again. Today is `TEST_TODAY`.
+fn ui_budget_ended_items_are_archived() {
+    let mut t = TestDb::new();
+    t.budget_item(
+        BudgetItemType::Bill,
+        "Rent",
+        "1500",
+        "2026-01-01",
+        BudgetFrequency::Monthly,
+    )
+    .end("2026-12-31")
+    .done();
+    t.budget_item(
+        BudgetItemType::Bill,
+        "Old Gym",
+        "40",
+        "2025-01-01",
+        BudgetFrequency::Monthly,
+    )
+    .end("2026-02-28")
+    .done();
+    let mut app = PfApp::new_for_test(engine_with(t.build()));
+    app.set_screen(Screen::Budget);
+    let mut h = harness(&mut app);
+    h.run();
+    assert!(h.query_by_label("End Date").is_some(), "the column header");
+    assert!(
+        h.query_by_label("Dec 31, 2026").is_some(),
+        "Rent's end date"
+    );
+    assert!(
+        h.query_by_label("Archived (1)").is_some(),
+        "one archived item"
+    );
+    assert!(h.query_by_label("Old Gym").is_some(), "shown by default");
+    assert!(h.query_by_label("Feb 28, 2026").is_some(), "its end date");
+    h.get_by_label("Archived (1)").click();
+    h.run();
+    assert!(h.query_by_label("Old Gym").is_none(), "hidden");
+    assert!(h.query_by_label("Rent").is_some(), "active items stay");
+    h.get_by_label("Archived (1)").click();
+    h.run();
+    assert!(h.query_by_label("Old Gym").is_some(), "shown again");
+}

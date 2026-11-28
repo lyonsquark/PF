@@ -128,6 +128,7 @@ Notation: "live" = `!is_deleted`. "Reality" = `scenario_id == None`.
 | R-PRJ-9 | **Reproject** a single item (budget item editor): first save the editor's pending edits to the item, then **add** that item's generated transactions for the range to the chosen scenario per R-PRJ-6. Existing rows are **not** removed (matches Swift). Toast: `Added {n} transaction(s) to {scenario}` ("transaction" when n == 1). One undo step "Reproject". | `reprojectItem` |
 | R-BUD-1 | Budget view tabs: Bills, Expenses, Income (by `item_type`), live items only, sorted by name. | `BudgetView` |
 | R-BUD-2 | Budget item editor: SpecificMonths shows 12 month toggles; End Date toggle; end date cannot precede start date. | `BudgetItemEditorView` |
+| R-BUD-3 | Rust PF addition. The budget table has an End Date column after Start Date ("—" when none). An item whose end date is before today is archived: it is listed, dimmed, after the active items under an "Archived (n)" row (shown only when n > 0), still sorted by name. Clicking that row hides or shows the archived items (shown by default); hiding drops them from the selection. An item ending today is still active, and moving the end date to today or later makes it active again. | (none) |
 
 ## 9. Reports (`pf-core::reports`)
 

@@ -80,6 +80,11 @@ Things the tests cannot judge: how things look and feel. Tick them off as you go
 - [ ] Turn off "Back up automatically when the app exits", click the red button: PF quits at once.
 - [ ] ⌘Q and PF menu → Quit still back up and quit as before.
 
+## Budget: end dates and Archived (R-BUD-3)
+- [ ] The End Date column shows dates, "—" when there is none; the column fits "Sep 30, 2026".
+- [ ] Items that ended before today sit, dimmed, under "Archived (n)" at the bottom; clicking it hides and shows them.
+- [ ] Edit an archived item's end date to a future date: it moves back up into the active list.
+
 ## Known gaps to decide on
 - Vertical scrolling may also rubber-band at the top and bottom (egui's own scroll). Tell me if it bothers you.
 - Glyphs were replaced with plain text (+, •, ×, -, Open/Attach, "Active", "Edit", "Apply"). Emoji now draw. Say if you want the symbols back where the font has them.
